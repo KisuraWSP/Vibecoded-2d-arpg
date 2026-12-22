@@ -10,7 +10,7 @@ using var game = new Emberfall(args.Contains("--smoke") || args.Contains("--test
 if (args.Contains("--test-pad")) { game.TestController(); return; }
 game.Run();
 
-class World
+partial class World
 {
     public const int W = 340, H = 104, T = 16, Home = W / 2;
     public byte[] Blocks { get; set; } = new byte[W * H];
@@ -21,7 +21,7 @@ class World
     public bool Won { get; set; }
     public int Seed { get; set; }
     public int Level => 1 + XP / 60;
-    public int MaxHP => 80 + 10 * Level;
+    public int MaxHP => 80 + 10 * Level + (Lit(2) ? 30 : 0);
     public V Spawn => new(Home * T + 8, Surface[Home] * T - 12);
     public int Tile(int x, int y) => x < 0 || x >= W || y >= H ? 5 : y < 0 ? 0 : Blocks[y * W + x];
     public bool Solid(int x, int y) => Tile(x, y) is >= 1 and <= 3 or 5;
@@ -56,6 +56,7 @@ class World
             }
         }
         foreach (int dx in new[] { -5, -4, 4, 5 }) w.Blocks[Home + dx + 23 * W] = 3;
+        w.BuildTrails();
         return w;
     }
     public bool Hits(V p, int rx, int ry)
@@ -102,8 +103,14 @@ class World
             if (w.Hits(p, 6, 12) || w.Move(ref p, new V(0, 6), 6, 12)) throw new Exception("spawn");
             if (!w.Edit(Home + 4, 23, 0, p) || w.Bag[3] != 1 || !w.Edit(Home + 4, 23, 3, p)
                 || w.Edit(Home, 21, 1, p) || w.Edit(Home + 9, 32, 0, p)) throw new Exception("edit");
+            for (int j = 0; j < 3; j++)
+            {
+                var target = w.Shrine(j);
+                if (w.Hits(target, 6, 12) || !w.Hits(target + V.UnitY, 6, 12)) throw new Exception("shrine terrain");
+            }
+            w.Shrines = 7;
             var copy = JsonSerializer.Deserialize<World>(JsonSerializer.Serialize(w));
-            if (!copy.Blocks.SequenceEqual(w.Blocks) || copy.Spawn != p) throw new Exception("save");
+            if (copy.Count != 3 || !copy.Blocks.SequenceEqual(w.Blocks) || copy.Spawn != p) throw new Exception("save");
         }
         Console.WriteLine("32 worlds passed");
     }
@@ -155,6 +162,7 @@ partial class Emberfall : Game
             if (!smoke && File.Exists(save)) w = JsonSerializer.Deserialize<World>(File.ReadAllText(save));
         }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); failed = true; }
+        hasWorld = w != null;
         w ??= World.Generate(smoke ? 37 : rng.Next());
         Respawn();
         try
@@ -176,7 +184,7 @@ partial class Emberfall : Game
     void Play(int i) { if (i < sounds.Count) sounds[i].Play(); }
     void Save()
     {
-        if (smoke || failed || w == null) return;
+        if (!hasWorld || smoke || failed || w == null) return;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(save));
@@ -187,7 +195,7 @@ partial class Emberfall : Game
     }
     void Respawn()
     {
-        p = w.Spawn; v = V.Zero; hp = w.MaxHP; dead = false; hurt = 60; spawnTimer = 165; dash = 0; enemies.Clear();
+        airJump = false; p = w.Spawn; v = V.Zero; hp = w.MaxHP; dead = false; hurt = 60; spawnTimer = 165; dash = 0; enemies.Clear();
         enemies.Add(new(0, p + new V(112, 4), 30));
         Camera();
     }

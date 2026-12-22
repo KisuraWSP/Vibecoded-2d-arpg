@@ -30,17 +30,38 @@ partial class Emberfall
             aim.LengthSquared() > .0144f || mining || attacking ||
             Held(Buttons.A) || Held(Buttons.B) || Held(Buttons.X) || Held(Buttons.Y) ||
             Held(Buttons.Start) || Held(Buttons.Back) || Held(Buttons.LeftShoulder) ||
-            Held(Buttons.RightShoulder) || Held(Buttons.RightStick) || Held(Buttons.DPadLeft) ||
+            Held(Buttons.RightShoulder) || Held(Buttons.RightStick) || Held(Buttons.LeftStick) || Held(Buttons.DPadLeft) ||
             Held(Buttons.DPadRight) || Held(Buttons.DPadUp) || Held(Buttons.DPadDown));
         if (controller && !pad.IsConnected && !dead) { pause = true; Save(); }
         if (usingPad) controller = true;
         else if (!pad.IsConnected || m != last || k.GetPressedKeyCount() > 0) controller = false;
         if (!controller) mouse = new V((m.X - view.X) * 480f / view.Width, (m.Y - view.Y) * 270f / view.Height);
+        if (title)
+        {
+            float stick = pad.ThumbSticks.Left.Y, old = previousPad.ThumbSticks.Left.Y;
+            bool up = Press(Keys.Up) || Press(Keys.W) || Tap(Buttons.DPadUp) || stick > .6f && old <= .6f;
+            bool down = Press(Keys.Down) || Press(Keys.S) || Tap(Buttons.DPadDown) || stick < -.6f && old >= -.6f;
+            if (active) MenuInput(up ? -1 : down ? 1 : 0, Press(Keys.Enter) || Press(Keys.Space) || Tap(Buttons.A) || Tap(Buttons.Start),
+                Press(Keys.Escape) || Tap(Buttons.B), m.LeftButton == ButtonState.Pressed && last.LeftButton == ButtonState.Released, m.Position != last.Position);
+            prev = k; last = m; previousPad = pad;
+            return;
+        }
         if (!active && !smoke && !pause && tick > 0) { pause = true; Save(); }
+        if (active && !dead && (Press(Keys.M) || Tap(Buttons.LeftStick)))
+        {
+            map = !map; pause = map; help = false;
+            if (map) Save();
+        }
         bool pauseBeforeInput = pause;
-        if (active && !dead && (Press(Keys.Escape) || Tap(Buttons.Start))) { pause = !pause; help = false; if (pause) Save(); }
-        if (active && !dead && (Press(Keys.H) || Tap(Buttons.Back))) { help = !help; pause = help; }
-        if (active && (pause || dead) && (Press(Keys.Q) || (pauseBeforeInput && pause && Tap(Buttons.Y)))) Exit();
+        if (active && !dead && (Press(Keys.Escape) || Tap(Buttons.Start))) { pause = !pause; map = help = false; if (pause) Save(); }
+        if (active && !dead && (Press(Keys.H) || Tap(Buttons.Back))) { map = false; help = !help; pause = help; }
+        if (active && (pause || dead) && (Press(Keys.Q) || (pauseBeforeInput && pause && Tap(Buttons.Y))))
+        {
+            Save(); map = false; title = true; choice = 0; pause = help = false;
+            if (dead) Respawn();
+            prev = k; last = m; previousPad = pad;
+            return;
+        }
         bool respawning = active && dead && (Press(Keys.Enter) || Tap(Buttons.A));
         if (respawning) { pause = help = false; Respawn(); }
         if (active && !pause && !dead && !respawning)
@@ -55,14 +76,19 @@ partial class Emberfall
             int dir = (Down(Keys.D) ? 1 : 0) - (Down(Keys.A) ? 1 : 0);
             float movement = dir != 0 ? dir : Math.Abs(move) > .12f ? move : 0;
             if (movement != 0) face = Math.Sign(movement);
-            if (w.Hits(p + V.UnitY, 6, 12)) grace = 6; else if (grace > 0) grace--;
-            if ((Press(Keys.Space) || (Press(Keys.W) || Tap(Buttons.A))) && grace > 0) { v.Y = -5.7f; grace = 0; Play(4); }
+            if (w.Hits(p + V.UnitY, 6, 12)) { grace = 6; airJump = w.Lit(0); } else if (grace > 0) grace--;
+            if ((Press(Keys.Space) || Press(Keys.W) || Tap(Buttons.A)) && (grace > 0 || airJump))
+            {
+                if (grace == 0) { airJump = false; Burst(p, hues[0], 10); }
+                v.Y = -5.7f; grace = 0; Play(4);
+            }
             if ((Press(Keys.LeftShift) || Tap(Buttons.B)) && cool == 0) { dash = 9; cool = 46; hurt = Math.Max(hurt, 12); Play(0); }
             if (dash > 0) { dash--; v = new(face * 5, 0); Burst(p, 0x4effde, 2); }
-            else { v.X = MathHelper.Lerp(v.X, movement * 1.95f, .32f); v.Y = Math.Min(7, v.Y + .23f); }
+            else { v.X = MathHelper.Lerp(v.X, movement * (w.Lit(1) ? 2.55f : 1.95f), .32f); v.Y = Math.Min(7, v.Y + .23f); }
             w.Move(ref p, new V(v.X, 0), 6, 12);
             if (!w.Move(ref p, new V(0, v.Y), 6, 12)) v.Y = 0;
             Camera();
+            Explore();
             for (int i = 0; i < 4; i++) if (Press(Keys.D1 + i)) slot = i + 1;
             slot = 1 + (slot + 3 + (Tap(Buttons.RightShoulder) ? 1 : 0) - (Tap(Buttons.LeftShoulder) ? 1 : 0) - Math.Sign(m.ScrollWheelValue - last.ScrollWheelValue)) % 4;
             if ((Press(Keys.R) || Tap(Buttons.DPadDown))) { dash = 0; p = w.Spawn; v = V.Zero; Camera(); Say("RECALLED"); }
@@ -77,7 +103,11 @@ partial class Emberfall
                 if (w.Bag[3] < 6) Say("NEED 6 SHARDS");
                 else { w.Bag[3] -= 6; w.Forged = true; Say("STAR BLADE FORGED"); Play(3); Burst(p, 0x6cffff, 25); }
             }
-            if ((Press(Keys.B) || Tap(Buttons.DPadRight)) && w.Forged && !Boss) { enemies.Add(new(2, p + new V(135, -80), 360)); Say("THE HOLLOW KING"); }
+            if ((Press(Keys.B) || Tap(Buttons.DPadRight)) && !Boss)
+            {
+                if (!w.Ready) Say(w.Count < 3 ? "AWAKEN ALL THREE SHRINES" : "FORGE THE STAR BLADE");
+                else { enemies.Add(new(2, p + new V(135, -80), 360)); Say("THE HOLLOW KING"); }
+            }
             if (controller)
             {
                 cursorOffset = Tap(Buttons.RightStick) ? new V(face * 32, 0) : MoveCursor(cursorOffset, aim);

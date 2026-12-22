@@ -18,7 +18,14 @@ partial class Emberfall
             if (!ok) throw new Exception("Controller failed " + action);
         }
         Step();
+        Step(Buttons.A);
+        Check(!title && hasWorld, "start adventure");
+        Step();
         Check(controller, "connect");
+        Step(Buttons.LeftStick);
+        Check(map && pause && w.Explored[World.Home + 21 * World.W] == 1, "map");
+        Step(); Step(Buttons.LeftStick);
+        Check(!map && !pause, "close map");
         for (int i = 0; i < 10; i++) Step(aim: -V.UnitY);
         Check(ty == 22, "aim down");
         for (int i = 0; i < 9; i++) Step(left: 1);
@@ -47,11 +54,28 @@ partial class Emberfall
         w.Bag[3] = 6;
         Step(Buttons.DPadUp);
         Step(Buttons.DPadRight);
+        Check(!Boss, "shrine gate");
+        for (int i = 0; i < 3; i++)
+        {
+            p = w.Shrine(i);
+            Step();
+            Check(w.Lit(i), "discovery");
+        }
+        Step(Buttons.A); Step(); Step(Buttons.A);
+        Check(!airJump && v.Y < -5, "double jump");
+        Step(Buttons.DPadRight);
         Check(w.Forged && Boss, "forge and summon");
         Step(Buttons.Back);
         Check(pause && help, "guide");
         Step(Buttons.Start);
         Check(!pause, "resume");
+        Step(); Step(Buttons.Start); Step(Buttons.Y);
+        Check(title, "return to menu");
+        Step(Buttons.DPadDown); Step(Buttons.A);
+        Check(confirm, "confirm replacement");
+        Step(Buttons.B); Step(Buttons.A);
+        Check(!title && w.Ready, "continue");
+        Step();
         dead = true;
         Step(Buttons.A);
         Check(!dead && hp == w.MaxHP, "respawn");

@@ -58,7 +58,7 @@ partial class Emberfall
             }
         }
     }
-    void Sky()
+    void Sky(V cam)
     {
         int off = (int)(cam.Y - 185) / 3;
         for (int i = 0; i < Height; i++)
@@ -92,6 +92,13 @@ partial class Emberfall
         {
             if (x < 0 || x >= World.W) continue;
             int a = x * 16 - (int)cam.X, b = w.Surface[x] * 16 - (int)cam.Y;
+            if (title)
+            {
+                int top = 202 + (int)(Math.Sin(x * .34) * 14);
+                Box(a, top, 16, 270 - top, 0x17162d);
+                Pine(a, top + 10, 36 + Hash(x, 2) % 62, 0x17162d);
+                continue;
+            }
             Box(a, b, 16, 270 - b, 0x211d38);
             for (int row = Math.Max(w.Surface[x], (int)cam.Y / 16); row < cam.Y / 16 + 17; row++)
             {
@@ -237,9 +244,9 @@ partial class Emberfall
         Text(hp + "/" + w.MaxHP, 13, 24);
         Box(49, 25, 69, 3, 0x443655); Box(49, 25, 69 * (w.XP % 60) / 60, 3, mint);
         Panel(340, 7, 133, 28);
-        Text("EMBERFALL", 347, 12, gold, 2);
+        Text(Region, 347, 12, gold, 2);
         Text(controller ? "SHARE HELP" : "H HELP", controller ? 427 : 442, 14);
-        Text(w.Won ? "CROWN CLAIMED" : w.Forged ? (controller ? "RIGHT SUMMON KING" : "B SUMMON HOLLOW KING") : (controller ? "UP FORGE BLADE " : "C FORGE BLADE  ") + w.Bag[3] + "/6 SHARDS", 347, 25, mint);
+        Text(Objective(), 347, 25, mint);
         string[] names = ["", "SOIL", "STONE", "SHARD", "TORCH"];
         uint[] colors = [0, 0xd88454, 0x91819c, mint, gold];
         for (int i = 1; i <= 4; i++)
@@ -249,7 +256,7 @@ partial class Emberfall
             if (slot == i) Frame(a, 239, 44, 25, gold);
             Text(i + " " + names[i], a + 5, 244, colors[i]); Text("" + w.Bag[i], a + 5, 254);
         }
-        Panel(7, 242, 124, 20); Text((controller ? "R2 ATTACK    L2 MINE" : "LEFT ATTACK   RIGHT MINE"), 13, 246);
+        Panel(7, 242, 124, 20); Text((controller ? "R2 ATTACK   L2 MINE   L3 MAP" : "LEFT ATTACK  RIGHT MINE  M MAP"), 13, 246);
         Text((controller ? "SQUARE PLACE   CIRCLE DASH" : "E PLACE   SHIFT DASH"), 13, 254, mint);
         Panel(349, 242, 124, 20); Text((controller ? "TRIANGLE HEAL " : "F HEAL ") + (heal == 0 ? "READY" : (heal / 60 + 1) + "S"), 355, 246, heal == 0 ? mint : gold);
         Text((controller ? "DOWN HOME    LEFT TORCHES" : "R HOME    T TORCHES"), 355, 254);
@@ -257,6 +264,7 @@ partial class Emberfall
         {
             Panel(162, 216, 156, 15); Text(failed ? "SAVE UNAVAILABLE" : msg, 240, 221, gold, 1, true);
         }
+        if (map) { DrawMap(); return; }
         if (pause || dead)
         {
             Box(0, 0, 480, 270, dark, .68f);
@@ -270,8 +278,8 @@ partial class Emberfall
              "L2 MINE    SQUARE PLACE    L1/R1 SELECT",
              "LEFT CRAFT TORCHES    UP FORGE WITH 6 SHARDS",
              "RIGHT SUMMON KING    SHARE GUIDE",
-             "OPTIONS RESUME    TRIANGLE SAVE AND QUIT"] :
-            ["A D MOVE    SPACE JUMP    SHIFT DASH", "LEFT CLICK OR J ATTACK    F HEAL", "HOLD RIGHT CLICK TO MINE NEARBY BLOCKS", "1-4 OR SCROLL SELECT    E PLACE", "T CRAFT 4 TORCHES FROM 2 STONE", "C FORGE WITH 6 BLUE SHARDS    B CALL KING", "R RECALL    ESC RESUME    Q SAVE AND QUIT"];
+             "OPTIONS RESUME    TRIANGLE SAVE TO MENU"] :
+            ["A D MOVE    SPACE JUMP    SHIFT DASH", "LEFT CLICK OR J ATTACK    F HEAL", "HOLD RIGHT CLICK TO MINE NEARBY BLOCKS", "1-4 OR SCROLL SELECT    E PLACE", "T CRAFT 4 TORCHES FROM 2 STONE", "C FORGE WITH 6 BLUE SHARDS    B CALL KING", "R RECALL    ESC RESUME    Q SAVE TO MENU"];
             for (int i = 0; i < rows.Length; i++) Text(rows[i], 240, 102 + i * 14, i % 2 == 0 ? mint : 0xffedcf, 1, true);
         }
         else
@@ -287,16 +295,25 @@ partial class Emberfall
         Box(mx - 4, my - 1, 9, 3, dark); Box(mx - 1, my - 4, 3, 9, dark);
         Box(mx - 3, my, 7, 1, 0xffffff); Box(mx, my - 3, 1, 7, 0xffffff);
     }
+    int previewIndex;
     protected override void Draw(GameTime gameTime)
     {
         GraphicsDevice.SetRenderTarget(canvas);
         GraphicsDevice.Clear(Color.Black);
         batch.Begin(samplerState: SamplerState.PointClamp);
-        Sky(); Terrain();
-        foreach (var e in enemies) Monster(e);
-        Hero();
-        foreach (var a in sparks) Box((int)(a.pos.X - cam.X), (int)(a.pos.Y - cam.Y), 2, 2, a.color);
-        Hud();
+        Sky(title ? new V(2488 + MathF.Sin(tick * .002f) * 110, 150) : cam);
+        if (title) DrawTitle();
+        else
+        {
+            Terrain();
+            if (Region == "DUSKWOOD") Box(0, 0, 480, 270, 0x116776, .21f);
+            if (Region == "SUNSPIRE") Box(0, 0, 480, 270, 0xff8425, .13f);
+            DrawShrines();
+            foreach (var e in enemies) Monster(e);
+            Hero();
+            foreach (var a in sparks) Box((int)(a.pos.X - cam.X), (int)(a.pos.Y - cam.Y), 2, 2, a.color);
+            Hud();
+        }
         batch.End();
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);
@@ -305,9 +322,17 @@ partial class Emberfall
         batch.End();
         if (smoke)
         {
-            using var output = File.Create("bin/preview.png");
+            using var output = File.Create(previewIndex == 0 ? "bin/preview.png" : $"bin/scene{previewIndex}.png");
             canvas.SaveAsPng(output, Width, Height);
-            Exit();
+            if (++previewIndex == 5) Exit();
+            else
+            {
+                title = false;
+                if (previewIndex == 4) { map = pause = true; }
+                else p = previewIndex == 1 ? w.Spawn : w.Shrine(previewIndex - 2) - new V(48, 0);
+                w.Reveal(p);
+                Camera();
+            }
         }
         base.Draw(gameTime);
     }
