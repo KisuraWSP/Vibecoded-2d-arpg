@@ -4,6 +4,25 @@ A single-player pixel action RPG built with C# and MonoGame DesktopGL. All graph
 
 Run `dotnet run` with the .NET 10 SDK. Click the game window to focus it. Press H for the field guide.
 
+## PS4 controller (DualShock 4)
+
+Connect by USB or pair via Bluetooth, then press Options to pause and see the controls. The game reads the first MonoGame controller. Keyboard and mouse remain available.
+
+| Control | Action |
+| --- | --- |
+| Left stick | Move |
+| Cross / Circle | Jump or respawn / dash |
+| Right stick / R3 | Move the cursor within reach / reset it in front of you |
+| R2 | Swing your sword. Aim left or right with the right stick to override facing. |
+| L2 / Square | Hold to mine / place at the cursor |
+| L1 / R1 | Cycle materials |
+| Triangle | Heal during play, save and quit while paused |
+| D-pad left / up | Craft torches / forge the Star Blade |
+| D-pad down / right | Recall home / summon the Hollow King |
+| Options / Share | Pause or resume / toggle field guide |
+
+Release the right stick to keep the cursor at the same offset from your character. Disconnecting the active controller pauses the game.
+
 ## First expedition
 
 Mine the glowing blue deposits just below the grass on both sides of home. Follow the slopes into the caves for more. Six shards let you forge the Star Blade with C. Defeat slimes and flying shades to gain levels, then press B to call the Hollow King. When the king flashes red, dash through the charge.
@@ -27,3 +46,4 @@ The world, inventory, experience, blade and victory state persist in `Emberfall/
 
 - `dotnet run -- --test` checks 32 seeded worlds, collision, mining, placement and save round trips.
 - `dotnet run -- --smoke` opens a window, renders a sample world to `bin/preview.png` and exits without touching your save.
+- `dotnet run -- --test-pad` exercises simulated controller input without changing your save.

@@ -6,7 +6,8 @@ using System.Text.Json;
 using V = Microsoft.Xna.Framework.Vector2;
 
 if (args.Contains("--test")) { World.Test(); return; }
-using var game = new Emberfall(args.Contains("--smoke"));
+using var game = new Emberfall(args.Contains("--smoke") || args.Contains("--test-pad"));
+if (args.Contains("--test-pad")) { game.TestController(); return; }
 game.Run();
 
 class World
@@ -205,83 +206,7 @@ partial class Emberfall : Game
     }
     protected override void Update(GameTime time)
     {
-        var k = Keyboard.GetState(); var m = Mouse.GetState();
-        bool Down(Keys key) => k.IsKeyDown(key);
-        bool Press(Keys key) => Down(key) && prev.IsKeyUp(key);
-        var view = View();
-        mouse = new V((m.X - view.X) * 480f / view.Width, (m.Y - view.Y) * 270f / view.Height);
-        if (!IsActive && !smoke && !pause && tick > 0) { pause = true; Save(); }
-        if (Press(Keys.Escape)) { pause = !pause; help = false; if (pause) Save(); }
-        if (Press(Keys.H)) { help = !help; pause = help; }
-        if ((pause || dead) && Press(Keys.Q)) Exit();
-        if (dead && Press(Keys.Enter)) Respawn();
-        if (IsActive && !pause && !dead)
-        {
-            tick++; if (tick % 1800 == 0) Save();
-            if (notice > 0) notice--;
-            if (hurt > 0) hurt--;
-            if (swing > 0) swing--;
-            if (cool > 0) cool--;
-            if (heal > 0) heal--;
-            if (tick % 90 == 0 && hurt == 0) hp = Math.Min(w.MaxHP, hp + 2);
-            int dir = (Down(Keys.D) ? 1 : 0) - (Down(Keys.A) ? 1 : 0);
-            if (dir != 0) face = dir;
-            if (w.Hits(p + V.UnitY, 6, 12)) grace = 6; else if (grace > 0) grace--;
-            if ((Press(Keys.Space) || Press(Keys.W)) && grace > 0) { v.Y = -5.7f; grace = 0; Play(4); }
-            if (Press(Keys.LeftShift) && cool == 0) { dash = 9; cool = 46; hurt = Math.Max(hurt, 12); Play(0); }
-            if (dash > 0) { dash--; v = new(face * 5, 0); Burst(p, 0x4effde, 2); }
-            else { v.X = MathHelper.Lerp(v.X, dir * 1.95f, .32f); v.Y = Math.Min(7, v.Y + .23f); }
-            w.Move(ref p, new V(v.X, 0), 6, 12);
-            if (!w.Move(ref p, new V(0, v.Y), 6, 12)) v.Y = 0;
-            Camera();
-            for (int i = 0; i < 4; i++) if (Press(Keys.D1 + i)) slot = i + 1;
-            slot = 1 + (slot + 3 - Math.Sign(m.ScrollWheelValue - last.ScrollWheelValue)) % 4;
-            if (Press(Keys.R)) { dash = 0; p = w.Spawn; v = V.Zero; Camera(); Say("RECALLED"); }
-            if (Press(Keys.F) && heal == 0 && hp < w.MaxHP) { hp = Math.Min(w.MaxHP, hp + 40); heal = 900; Play(3); Burst(p, 0xff6868, 16); }
-            if (Press(Keys.T))
-            {
-                if (w.Bag[2] < 2) Say("NEED 2 STONE");
-                else { w.Bag[2] -= 2; w.Bag[4] += 4; Say("CRAFTED 4 TORCHES"); Play(3); }
-            }
-            if (Press(Keys.C) && !w.Forged)
-            {
-                if (w.Bag[3] < 6) Say("NEED 6 SHARDS");
-                else { w.Bag[3] -= 6; w.Forged = true; Say("STAR BLADE FORGED"); Play(3); Burst(p, 0x6cffff, 25); }
-            }
-            if (Press(Keys.B) && w.Forged && !Boss) { enemies.Add(new(2, p + new V(135, -80), 360)); Say("THE HOLLOW KING"); }
-            bool clicking = m.LeftButton == ButtonState.Pressed;
-            if ((Down(Keys.J) || clicking) && swing == 0)
-            {
-                if (clicking) face = mouse.X + cam.X >= p.X ? 1 : -1;
-                Attack();
-            }
-            int x = (int)(mouse.X + cam.X) / 16, y = (int)(mouse.Y + cam.Y) / 16;
-            if (x != tx || y != ty) work = 0;
-            tx = x; ty = y;
-            int tile = w.Tile(x, y);
-            if (view.Contains(m.Position) && V.Distance(p, new V(x * 16 + 8, y * 16 + 8)) <= 84)
-            {
-                if (m.RightButton == ButtonState.Pressed && tile is > 0 and < 5)
-                {
-                    if (++work >= (tile == 1 ? 9 : tile == 4 ? 1 : 18))
-                    {
-                        if (w.Edit(x, y, 0, p)) { Play(1); Burst(mouse + cam, tile == 3 ? 0x6affffu : 0xcc9479u, 9); }
-                        work = 0;
-                    }
-                }
-                else work = 0;
-                if (Down(Keys.E) && !enemies.Any(e => Math.Abs(e.p.X - x * 16 - 8) < 16 && Math.Abs(e.p.Y - y * 16 - 8) < 16) && w.Edit(x, y, slot, p)) Play(0);
-            }
-            else work = 0;
-            Monsters();
-            for (int i = sparks.Count - 1; i >= 0; i--)
-            {
-                var a = sparks[i];
-                if (a.life <= 0) sparks.RemoveAt(i);
-                else sparks[i] = (a.pos + a.speed, a.speed + new V(0, .12f), a.life - 1, a.color);
-            }
-        }
-        prev = k; last = m;
+        ReadInput(Keyboard.GetState(), Mouse.GetState(), GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular), View(), IsActive);
         base.Update(time);
     }
     void Attack()

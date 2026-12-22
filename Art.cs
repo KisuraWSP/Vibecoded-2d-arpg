@@ -238,8 +238,8 @@ partial class Emberfall
         Box(49, 25, 69, 3, 0x443655); Box(49, 25, 69 * (w.XP % 60) / 60, 3, mint);
         Panel(340, 7, 133, 28);
         Text("EMBERFALL", 347, 12, gold, 2);
-        Text("H HELP", 442, 14);
-        Text(w.Won ? "CROWN CLAIMED" : w.Forged ? "B SUMMON HOLLOW KING" : "C FORGE BLADE  " + w.Bag[3] + "/6 SHARDS", 347, 25, mint);
+        Text(controller ? "SHARE HELP" : "H HELP", controller ? 427 : 442, 14);
+        Text(w.Won ? "CROWN CLAIMED" : w.Forged ? (controller ? "RIGHT SUMMON KING" : "B SUMMON HOLLOW KING") : (controller ? "UP FORGE BLADE " : "C FORGE BLADE  ") + w.Bag[3] + "/6 SHARDS", 347, 25, mint);
         string[] names = ["", "SOIL", "STONE", "SHARD", "TORCH"];
         uint[] colors = [0, 0xd88454, 0x91819c, mint, gold];
         for (int i = 1; i <= 4; i++)
@@ -249,10 +249,10 @@ partial class Emberfall
             if (slot == i) Frame(a, 239, 44, 25, gold);
             Text(i + " " + names[i], a + 5, 244, colors[i]); Text("" + w.Bag[i], a + 5, 254);
         }
-        Panel(7, 242, 124, 20); Text("LEFT ATTACK   RIGHT MINE", 13, 246);
-        Text("E PLACE   SHIFT DASH", 13, 254, mint);
-        Panel(349, 242, 124, 20); Text("F HEAL " + (heal == 0 ? "READY" : (heal / 60 + 1) + "S"), 355, 246, heal == 0 ? mint : gold);
-        Text("R HOME    T TORCHES", 355, 254);
+        Panel(7, 242, 124, 20); Text((controller ? "R2 ATTACK    L2 MINE" : "LEFT ATTACK   RIGHT MINE"), 13, 246);
+        Text((controller ? "SQUARE PLACE   CIRCLE DASH" : "E PLACE   SHIFT DASH"), 13, 254, mint);
+        Panel(349, 242, 124, 20); Text((controller ? "TRIANGLE HEAL " : "F HEAL ") + (heal == 0 ? "READY" : (heal / 60 + 1) + "S"), 355, 246, heal == 0 ? mint : gold);
+        Text((controller ? "DOWN HOME    LEFT TORCHES" : "R HOME    T TORCHES"), 355, 254);
         if (notice > 0 || failed)
         {
             Panel(162, 216, 156, 15); Text(failed ? "SAVE UNAVAILABLE" : msg, 240, 221, gold, 1, true);
@@ -262,7 +262,15 @@ partial class Emberfall
             Box(0, 0, 480, 270, dark, .68f);
             Panel(101, 52, 278, 166);
             Text(dead ? "FALLEN" : help ? "FIELD GUIDE" : "PAUSED", 240, 68, gold, 3, true);
-            string[] rows = dead ? ["ENTER TO RETURN HOME", "YOUR GEAR IS SAFE"] :
+            string[] rows = dead ? [controller ? "CROSS TO RETURN HOME" : "ENTER TO RETURN HOME", "YOUR GEAR IS SAFE"] :
+            controller ?
+            ["LEFT STICK MOVE    CROSS JUMP    CIRCLE DASH",
+             "R2 ATTACK    TRIANGLE HEAL    DOWN HOME",
+             "RIGHT STICK AIM    R3 RESET CURSOR",
+             "L2 MINE    SQUARE PLACE    L1/R1 SELECT",
+             "LEFT CRAFT TORCHES    UP FORGE WITH 6 SHARDS",
+             "RIGHT SUMMON KING    SHARE GUIDE",
+             "OPTIONS RESUME    TRIANGLE SAVE AND QUIT"] :
             ["A D MOVE    SPACE JUMP    SHIFT DASH", "LEFT CLICK OR J ATTACK    F HEAL", "HOLD RIGHT CLICK TO MINE NEARBY BLOCKS", "1-4 OR SCROLL SELECT    E PLACE", "T CRAFT 4 TORCHES FROM 2 STONE", "C FORGE WITH 6 BLUE SHARDS    B CALL KING", "R RECALL    ESC RESUME    Q SAVE AND QUIT"];
             for (int i = 0; i < rows.Length; i++) Text(rows[i], 240, 102 + i * 14, i % 2 == 0 ? mint : 0xffedcf, 1, true);
         }
@@ -274,6 +282,7 @@ partial class Emberfall
                 Frame(x, y, 16, 16, 0xffdd88); Box(x, y + 13, work * 16 / (w.Tile(tx, ty) == 1 ? 9 : 18), 2, mint);
             }
         }
+        if (controller && (pause || dead)) return;
         int mx = (int)mouse.X, my = (int)mouse.Y;
         Box(mx - 4, my - 1, 9, 3, dark); Box(mx - 1, my - 4, 3, 9, dark);
         Box(mx - 3, my, 7, 1, 0xffffff); Box(mx, my - 3, 1, 7, 0xffffff);
